@@ -1,0 +1,310 @@
+# DataHub file-based lineage for the CCUA credit risk pipeline.
+# Load with: datahub ingest -c lineage/recipe.dhub.yaml
+# Traced from the capstone README code. Edges marked "inferred" come from the
+# final deck because the producing code is not in the repo.
+# Power BI dashboards are not included: this file format supports datasets only.
+
+version: 1
+lineage:
+  # Sprint 1: raw CSV cleaned straight into Dim_Loan_Account
+  - entity:
+      name: ccua_analytics.Dim_Loan_Account
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: raw_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+    fineGrainedLineages:
+      - upstreamType: FIELD_SET
+        upstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:file,raw_loan_data.csv,PROD),loan_status)
+        downstreamType: FIELD
+        downstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:sqlite,ccua_analytics.Dim_Loan_Account,PROD),loan_status_encoded)
+        transformOperation: "CASE: Default or Charged Off = 1, else 0 (Sprint 1 definition, see finding F1)"
+
+  # Inferred from the deck: cleaning and leakage removal
+  - entity:
+      name: cleaned_loan_data.csv
+      type: dataset
+      env: PROD
+      platform: file
+    upstream:
+      - entity:
+          name: raw_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+
+  # Inferred from the deck: scikit-learn model scores
+  - entity:
+      name: ccua_analytics.Fact_Risk_Score
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: cleaned_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+
+  # Sprint 4 outputs
+  - entity:
+      name: sprint4_dti_summary.csv
+      type: dataset
+      env: PROD
+      platform: file
+    upstream:
+      - entity:
+          name: cleaned_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+  - entity:
+      name: sprint4_utilization_summary.csv
+      type: dataset
+      env: PROD
+      platform: file
+    upstream:
+      - entity:
+          name: cleaned_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+  - entity:
+      name: sprint4_joint_risk_matrix.csv
+      type: dataset
+      env: PROD
+      platform: file
+    upstream:
+      - entity:
+          name: cleaned_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+
+  # Sprint 5 outputs
+  - entity:
+      name: sprint5_borrower_segment_summary.csv
+      type: dataset
+      env: PROD
+      platform: file
+    upstream:
+      - entity:
+          name: cleaned_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+  - entity:
+      name: sprint5_employment_inquiry_matrix.csv
+      type: dataset
+      env: PROD
+      platform: file
+    upstream:
+      - entity:
+          name: cleaned_loan_data.csv
+          type: dataset
+          env: PROD
+          platform: file
+
+  # Sprint 6: underwriting decisions
+  - entity:
+      name: ccua_analytics.Fact_Underwriting_Decisions
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+    fineGrainedLineages:
+      - upstreamType: FIELD_SET
+        upstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:sqlite,ccua_analytics.Fact_Risk_Score,PROD),risk_score)
+        downstreamType: FIELD
+        downstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:sqlite,ccua_analytics.Fact_Underwriting_Decisions,PROD),decision)
+        transformOperation: "Approve under 0.40, Review 0.40 to 0.70, Reject above 0.70 (differs from deck, see finding F3)"
+  - entity:
+      name: ccua_analytics.Fact_Decision_Summary
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Fact_Underwriting_Decisions
+          type: dataset
+          env: PROD
+          platform: sqlite
+
+  # Sprint 7: portfolio summary
+  - entity:
+      name: ccua_analytics.Fact_Portfolio_KPIs
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+    fineGrainedLineages:
+      - upstreamType: FIELD_SET
+        upstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:sqlite,ccua_analytics.Fact_Risk_Score,PROD),risk_score)
+        downstreamType: FIELD
+        downstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:sqlite,ccua_analytics.Fact_Portfolio_KPIs,PROD),overall_default_rate)
+        transformOperation: "Share of loans with risk_score > 0.5: a model proxy labelled as default rate (finding F1)"
+  - entity:
+      name: ccua_analytics.Fact_Exposure_By_Tier
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+  - entity:
+      name: ccua_analytics.Fact_Exposure_By_Purpose
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+
+  # Sprint 8: regional risk (Dim_Branch source undocumented, finding F7)
+  - entity:
+      name: ccua_analytics.Fact_Regional_Risk_Concentration
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Dim_Branch
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+    fineGrainedLineages:
+      - upstreamType: FIELD_SET
+        upstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:sqlite,ccua_analytics.Dim_Branch,PROD),region)
+        downstreamType: FIELD
+        downstreams:
+          - urn:li:schemaField:(urn:li:dataset:(urn:li:dataPlatform:sqlite,ccua_analytics.Fact_Regional_Risk_Concentration,PROD),region)
+        transformOperation: "Proxy-risk field carried into reporting (finding F7)"
+  - entity:
+      name: ccua_analytics.Fact_Branch_Risk_Summary
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Dim_Branch
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+
+  # Sprint 9: borrower demographics
+  - entity:
+      name: ccua_analytics.Fact_Borrower_Demographics
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+  - entity:
+      name: ccua_analytics.Fact_Risk_By_Purpose
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite
+  - entity:
+      name: ccua_analytics.Fact_Demographic_Risk_Matrix
+      type: dataset
+      env: PROD
+      platform: sqlite
+    upstream:
+      - entity:
+          name: ccua_analytics.Dim_Loan_Account
+          type: dataset
+          env: PROD
+          platform: sqlite
+      - entity:
+          name: ccua_analytics.Fact_Risk_Score
+          type: dataset
+          env: PROD
+          platform: sqlite

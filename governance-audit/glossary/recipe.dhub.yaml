@@ -1,0 +1,9 @@
+# Loads the business glossary into a local DataHub instance.
+source:
+  type: datahub-business-glossary
+  config:
+    file: ./glossary/business_glossary.dhub.yaml
+sink:
+  type: datahub-rest
+  config:
+    server: http://localhost:8080

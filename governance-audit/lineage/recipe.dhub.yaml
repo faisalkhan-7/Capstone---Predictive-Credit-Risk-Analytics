@@ -1,0 +1,10 @@
+# Loads the lineage file into a local DataHub instance.
+source:
+  type: datahub-lineage-file
+  config:
+    file: ./lineage/lineage.dhub.yaml
+    preserve_upstream: false
+sink:
+  type: datahub-rest
+  config:
+    server: http://localhost:8080

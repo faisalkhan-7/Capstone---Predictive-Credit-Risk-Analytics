@@ -1,0 +1,31 @@
+column,tables_or_files,sprints_used,classification,proxy_risk,fair_lending_note
+loan_status,"raw_loan_data.csv, cleaned_loan_data.csv, Dim_Loan_Account","1, 4, 5",Internal,No,Outcome field. Use the certified Default definition (finding F1).
+loan_status_encoded,Dim_Loan_Account,1,Internal,No,Built with the Sprint 1 definition. Rebuild with the certified one.
+default_flag,derived in Sprints 4 and 5,"4, 5",Internal,No,Matches the certified Default definition.
+Loan_ID,"Dim_Loan_Account, all Fact tables","1, 6, 7, 8, 9",Internal,No,Join key. Must be unique and never reused.
+loan_amnt,"Dim_Loan_Account","1, 7",Internal,No,
+int_rate,"raw_loan_data.csv, cleaned_loan_data.csv",,Internal,No,
+term,"raw_loan_data.csv, cleaned_loan_data.csv",3,Internal,No,
+purpose,"Dim_Loan_Account","1, 6, 7, 9",Internal,No,
+grade,"Dim_Loan_Account, cleaned_loan_data.csv","5, 6, 9",Internal,No,Lending Club's own grade. Document that it is an upstream model output.
+dti,"cleaned_loan_data.csv, Dim_Loan_Account","4, 5, 9",Internal,No,Accepted affordability measure.
+revol_util,cleaned_loan_data.csv,"4, 5",Internal,No,Accepted credit-behaviour measure.
+inq_last_6mths,cleaned_loan_data.csv,5,Internal,No,Accepted credit-behaviour measure.
+annual_inc,cleaned_loan_data.csv,5,Confidential,No,Personal financial detail. Restrict row-level access.
+emp_length,"raw_loan_data.csv, Dim_Loan_Account","2, 9",Confidential,No,Text in raw data. Conversion to years is undocumented (finding F5).
+emp_length_years,cleaned_loan_data.csv,5,Confidential,No,Missing values excluded in Sprint 5 but filled with 0 in Sprint 9 (finding F4).
+home_ownership,"raw_loan_data.csv, cleaned_loan_data.csv","2, 5",Confidential,Low,Can correlate with age and wealth. Document the business reason for using it in segments.
+verification_status,raw_loan_data.csv,2,Internal,No,Used for the unverified employment KPI.
+emp_title,raw_loan_data.csv,,Confidential,Medium,Free text. Can reveal gender or other personal details. Exclude from models.
+addr_state,raw_loan_data.csv,,Proxy risk,High,Location can stand in for race or ethnicity. Not a model input without a fairness review.
+zip_code,raw_loan_data.csv,,Proxy risk,High,Location can stand in for race or ethnicity. Not a model input without a fairness review.
+branch_id,"Dim_Loan_Account, Dim_Branch","6, 8",Proxy risk,Medium,Source of branch assignment is undocumented (finding F7).
+branch_name,Dim_Branch,8,Internal,No,
+region,"Dim_Branch, Fact_Regional_Risk_Concentration",8,Proxy risk,High,Flows into regional risk reporting. Report only at aggregate level.
+province,Dim_Branch,8,Proxy risk,High,Flows into regional risk reporting. Report only at aggregate level.
+risk_score,"Fact_Risk_Score and all downstream Fact tables","6, 7, 8, 9",Confidential decision,No,Model output about an individual. Always label as predicted (finding F6).
+risk_tier,"Fact_Risk_Score, Fact_Exposure_By_Tier, Fact_Regional_Risk_Concentration","7, 8, 9",Confidential decision,No,Bands differ between deck and code (finding F3).
+decision,Fact_Underwriting_Decisions,6,Confidential decision,No,Overwritten every run. Needs an append-only history (finding F8).
+rule_triggered,Fact_Underwriting_Decisions,6,Confidential decision,No,Keep with each decision for explainability.
+overall_default_rate,Fact_Portfolio_KPIs,7,Internal,No,Model proxy labelled as a default rate. Rename to predicted_high_risk_share (finding F1).
+avg_default_prob,"Fact_Risk_By_Purpose, Fact_Demographic_Risk_Matrix",9,Internal,No,Mean model score. Do not present as an observed rate (finding F6).

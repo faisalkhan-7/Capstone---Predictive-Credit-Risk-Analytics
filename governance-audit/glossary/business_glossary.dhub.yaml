@@ -1,0 +1,138 @@
+# DataHub business glossary for the CCUA credit risk pipeline.
+# Load with: datahub ingest -c glossary/recipe.dhub.yaml
+# "certified" marks the definition this audit recommends (see findings).
+
+version: 1
+source: CCUA Governance Audit
+owners:
+  users:
+    - faisal
+url: "https://github.com/faisalkhan-7/Capstone---Predictive-Credit-Risk-Analytics"
+
+nodes:
+  - name: Credit Outcomes
+    description: Observed results of loans that have finished. Never filled from model predictions.
+    terms:
+      - name: Default
+        description: >
+          A resolved loan with status Charged Off, Default, or
+          "Does not meet the credit policy. Status:Charged Off".
+          Loans that are Current, Late or in grace period are excluded
+          from both the numerator and the denominator.
+        term_source: INTERNAL
+        custom_properties:
+          status: certified
+          replaces: "Sprint 1 encoding (counted unresolved loans as non-default)"
+          linked_columns: "loan_status, loan_status_encoded, default_flag"
+      - name: Fully Paid
+        description: >
+          A resolved loan with status Fully Paid or
+          "Does not meet the credit policy. Status:Fully Paid".
+        term_source: INTERNAL
+        custom_properties:
+          status: certified
+          linked_columns: "loan_status"
+      - name: Default Rate
+        description: >
+          Defaults divided by all resolved loans (Default plus Fully Paid),
+          using the certified Default definition.
+        term_source: INTERNAL
+        related_terms:
+          - Credit Outcomes.Default
+          - Credit Outcomes.Fully Paid
+        custom_properties:
+          status: certified
+          deprecated_versions: "Sprint 7 Overall Default Rate (risk_score > 0.5 proxy)"
+
+  - name: Risk Model
+    description: Outputs of the scikit-learn default-risk model. Always labelled as predicted.
+    terms:
+      - name: Risk Score
+        description: Model-predicted probability of default, from 0 to 1.
+        term_source: INTERNAL
+        custom_properties:
+          status: certified
+          linked_columns: "risk_score"
+      - name: Risk Tier
+        description: >
+          Band assigned from Risk Score. Low under 0.35, Medium 0.35 to under 0.60,
+          High 0.60 to under 0.70, Critical 0.70 and above.
+        term_source: INTERNAL
+        related_terms:
+          - Risk Model.Risk Score
+        custom_properties:
+          status: certified
+          source_of_bands: "Final presentation (Sprint 6 code uses 0.40 and 0.70, see finding F3)"
+          linked_columns: "risk_tier"
+      - name: Underwriting Decision
+        description: >
+          Action taken from Risk Tier. Low = streamlined approval, Medium =
+          conditional approval, High = senior underwriter review,
+          Critical = automated denial.
+        term_source: INTERNAL
+        related_terms:
+          - Risk Model.Risk Tier
+        custom_properties:
+          status: certified
+          linked_columns: "decision, rule_triggered"
+      - name: Predicted High-Risk Share
+        description: >
+          Share of loans with Risk Score above 0.5. A model-based measure,
+          not a default rate. Replaces the Sprint 7 "Overall Default Rate" label.
+        term_source: INTERNAL
+        related_terms:
+          - Risk Model.Risk Score
+        custom_properties:
+          status: certified
+          linked_columns: "overall_default_rate (rename recommended)"
+
+  - name: Borrower Credit Profile
+    description: Application-time borrower and credit-behaviour measures.
+    terms:
+      - name: DTI
+        description: Debt-to-income ratio, monthly debt payments divided by monthly income, in percent.
+        term_source: INTERNAL
+        custom_properties:
+          linked_columns: "dti"
+      - name: Revolving Utilization
+        description: Revolving balance as a percent of total revolving credit limit.
+        term_source: INTERNAL
+        custom_properties:
+          linked_columns: "revol_util"
+      - name: Recent Inquiries
+        description: Number of credit inquiries in the last 6 months.
+        term_source: INTERNAL
+        custom_properties:
+          linked_columns: "inq_last_6mths"
+      - name: Employment Length
+        description: >
+          Years with current employer, stored as a number. Missing values are
+          excluded from analysis, never filled with 0 (finding F4).
+        term_source: INTERNAL
+        custom_properties:
+          linked_columns: "emp_length, emp_length_years"
+      - name: Loan Grade
+        description: Lending Club assigned risk grade, A (lowest risk) to G.
+        term_source: EXTERNAL
+        source_ref: Lending Club
+        custom_properties:
+          linked_columns: "grade"
+
+  - name: Data Classification
+    description: Sensitivity levels applied to every column (see classification/data_classification.csv).
+    terms:
+      - name: Confidential
+        description: Personal financial or employment details about a borrower.
+        term_source: INTERNAL
+      - name: Proxy Risk
+        description: >
+          Fields that can stand in for protected grounds such as race or ethnicity
+          (location fields). Not allowed as model inputs without a documented
+          fairness review.
+        term_source: INTERNAL
+      - name: Confidential Decision
+        description: Model outputs that drive a decision about an individual applicant.
+        term_source: INTERNAL
+      - name: Internal
+        description: Loan terms, credit behaviour and outcomes with no direct personal detail.
+        term_source: INTERNAL
